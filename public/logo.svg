@@ -1,0 +1,25 @@
+<svg width="760" height="320" viewBox="0 0 760 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="brushGold" x1="84" y1="86" x2="607" y2="214" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF0B4"/>
+      <stop offset="0.2" stop-color="#F4CF68"/>
+      <stop offset="0.52" stop-color="#D18919"/>
+      <stop offset="0.83" stop-color="#8A4E07"/>
+      <stop offset="1" stop-color="#E6C462"/>
+    </linearGradient>
+    <linearGradient id="brushLight" x1="159" y1="109" x2="472" y2="148" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF8D8" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFF8D8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M70 191C113 188 147 173 186 151C222 131 257 102 319 92C383 82 441 91 500 113C548 131 591 145 680 144C638 165 611 194 581 217C543 245 504 249 446 244C381 239 324 220 264 214C198 206 131 212 70 191Z" fill="url(#brushGold)"/>
+  <path d="M105 171C149 153 190 118 244 100C308 79 381 77 445 93C370 89 316 103 260 131C214 154 172 176 105 171Z" fill="url(#brushLight)" opacity="0.85"/>
+
+  <path d="M88 188C132 181 161 164 194 140" stroke="#F9E5AA" stroke-width="10" stroke-linecap="round" opacity="0.42"/>
+  <path d="M151 221C216 228 268 238 334 246" stroke="#6F4009" stroke-width="11" stroke-linecap="round" opacity="0.28"/>
+  <path d="M500 130C563 141 620 145 678 143" stroke="#F1D37D" stroke-width="12" stroke-linecap="round" opacity="0.62"/>
+  <path d="M523 178C566 180 610 177 652 168" stroke="#97570A" stroke-width="10" stroke-linecap="round" opacity="0.28"/>
+
+  <text x="380" y="225" text-anchor="middle" font-size="220" font-family="Georgia, 'Times New Roman', serif" font-weight="700" fill="#0C0C0C">O</text>
+</svg>

@@ -1,0 +1,13 @@
+{
+  "name": "ob-bar-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Excel-first bar inventory MVP",
+  "scripts": {
+    "start": "node server.js",
+    "share": "powershell -ExecutionPolicy Bypass -File .\\scripts\\share-app.ps1"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OB Bar Inventory</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <aside id="drawer" class="drawer" aria-label="Primary">
+      <div class="drawer-brand">
+        <div class="drawer-mark">
+          <img src="/logo-original.jpg" onerror="this.onerror=null;this.src='/logo.svg';" alt="OB logo" />
+        </div>
+        <div>
+          <p class="eyebrow">OB Beirut</p>
+          <h1>Bar Control Hub</h1>
+          <p class="drawer-copy">Cocktails, stock, manual entry, export, and item search in one place.</p>
+        </div>
+      </div>
+
+      <nav class="drawer-nav">
+        <button class="nav-link is-active" type="button" data-nav="overview">Overview</button>
+        <button class="nav-link" type="button" data-nav="cocktails">Cocktails</button>
+        <button class="nav-link" type="button" data-nav="stock">Stock</button>
+        <button class="nav-link" type="button" data-nav="manual">Manual & Export</button>
+        <button class="nav-link" type="button" data-nav="search">Search</button>
+      </nav>
+
+      <div class="drawer-foot">
+        <p>Use the menu to move between the cocktail library, editable stock table, manual entry, and export tools.</p>
+      </div>
+    </aside>
+
+    <button id="drawer-backdrop" class="drawer-backdrop hidden" type="button" aria-label="Close menu"></button>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="drawer-toggle" class="icon-button" type="button" aria-label="Open menu">
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+          <div>
+            <p class="eyebrow">Navigation</p>
+            <h2 id="active-page-label">Overview</h2>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <label class="toolbar-select" for="export-date-filter">
+            <span>Export Date</span>
+            <select id="export-date-filter"></select>
+          </label>
+          <button id="top-export" class="ghost" type="button">Export Excel</button>
+        </div>
+      </header>
+
+      <section id="page-overview" class="page">
+        <section class="hero-panel">
+          <div class="hero-copy">
+            <p class="eyebrow">Control Center</p>
+            <h3>Manage your cocktails, stock sheets, manual entries, exports, and search from a single menu.</h3>
+            <p>
+              The three-line menu opens all pages. Stock stays categorized, cocktail recipes stay editable,
+              and you can export the saved database into an Excel workbook at any time.
+            </p>
+          </div>
+          <div class="hero-actions">
+            <button type="button" data-go-page="stock">Open Stock</button>
+            <button class="ghost" type="button" data-go-page="manual">Import or Enter Data</button>
+          </div>
+        </section>
+
+        <section class="panel warm-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Snapshot</p>
+              <h3>Quick numbers</h3>
+              <p>See the latest stock and recipe totals at a glance.</p>
+            </div>
+          </div>
+          <div id="overview-stats" class="stats-grid"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Latest Inventory</p>
+              <h3>Current stock snapshot</h3>
+              <p>Top stock rows from the latest inventory date.</p>
+            </div>
+            <button class="ghost" type="button" data-go-page="stock">Manage Stock</button>
+          </div>
+          <div id="overview-stock" class="empty-state">No stock data yet.</div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Cocktail Library</p>
+              <h3>Recent saved cocktails</h3>
+              <p>Open the cocktail page to edit, search, and categorize recipes.</p>
+            </div>
+            <button class="ghost" type="button" data-go-page="cocktails">Open Cocktails</button>
+          </div>
+          <div id="overview-recipes" class="empty-state">No cocktails saved yet.</div>
+        </section>
+      </section>
+
+      <section id="page-cocktails" class="page hidden">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Cocktails</p>
+            <h3>Editable cocktail library</h3>
+            <p>Add, categorize, search, edit, and delete recipes.</p>
+          </div>
+        </div>
+
+        <section class="panel-grid two-up">
+          <article class="panel warm-panel">
+            <div class="panel-heading">
+              <div>
+                <h3 id="recipe-form-title">Add Cocktail</h3>
+                <p>Use the same form for new cocktails and edits.</p>
+              </div>
+            </div>
+            <form id="recipe-form" class="stack-form">
+              <input id="recipe-id" name="id" type="hidden" />
+              <div class="form-grid">
+                <label>
+                  <span>Recipe Name</span>
+                  <input id="recipe-name" name="name" type="text" placeholder="Espresso Martini" required />
+                </label>
+                <label>
+                  <span>Category</span>
+                  <input id="recipe-category" name="category" type="text" placeholder="Signature" />
+                </label>
+                <label>
+                  <span>Glass</span>
+                  <input id="recipe-glass" name="glass" type="text" placeholder="Coupe" />
+                </label>
+                <label>
+                  <span>Garnish</span>
+                  <input id="recipe-garnish" name="garnish" type="text" placeholder="3 coffee beans" />
+                </label>
+              </div>
+
+              <label>
+                <span>Ingredients</span>
+                <textarea id="recipe-ingredients" name="ingredients" rows="6" placeholder="Vodka - 50 ml&#10;Coffee liqueur - 25 ml&#10;Espresso - 30 ml" required></textarea>
+              </label>
+
+              <label>
+                <span>How To Make It</span>
+                <textarea id="recipe-method" name="method" rows="5" placeholder="Shake with ice, fine strain, and garnish." required></textarea>
+              </label>
+
+              <label>
+                <span>Notes</span>
+                <textarea id="recipe-notes" name="notes" rows="3" placeholder="Optional prep or service notes."></textarea>
+              </label>
+
+              <div class="form-actions">
+                <button id="recipe-save" type="submit">Save Cocktail</button>
+                <button id="recipe-cancel" class="ghost hidden" type="button">Cancel Edit</button>
+              </div>
+            </form>
+            <p id="recipe-status" class="status"></p>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Saved Cocktails</h3>
+                <p>Filter by category or search by recipe name and ingredients.</p>
+              </div>
+              <div class="search-wrap">
+                <label class="search-label" for="recipe-search">Search Cocktails</label>
+                <input id="recipe-search" class="search-input" type="search" placeholder="Search cocktails..." />
+              </div>
+            </div>
+            <div id="recipe-categories" class="chip-row"></div>
+            <div id="recipes-empty" class="empty-state">No cocktails saved yet.</div>
+            <div id="recipes"></div>
+          </article>
+        </section>
+      </section>
+
+      <section id="page-stock" class="page hidden">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Stock</p>
+            <h3>Editable stock sheet</h3>
+            <p>View stock like a clean spreadsheet, keep it categorized, and edit rows when needed.</p>
+          </div>
+        </div>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Stock filters</h3>
+              <p>Choose the inventory date, category, location, or search text.</p>
+            </div>
+          </div>
+
+          <div class="form-grid stock-filter-grid">
+            <label>
+              <span>Inventory Date</span>
+              <select id="stock-date-filter"></select>
+            </label>
+            <label>
+              <span>Location</span>
+              <select id="stock-location-filter"></select>
+            </label>
+            <label>
+              <span>Category</span>
+              <select id="stock-category-filter"></select>
+            </label>
+            <label>
+              <span>Search</span>
+              <input id="stock-search" type="search" placeholder="Search product, category, or location..." />
+            </label>
+          </div>
+
+          <div id="stock-stats" class="stats-grid"></div>
+        </section>
+
+        <section class="panel-grid two-up">
+          <article class="panel dark-panel">
+            <div class="panel-heading">
+              <div>
+                <h3 id="stock-form-title">Add Stock From Excel</h3>
+                <p>Select the category and item from your Excel template, then type the bottle count.</p>
+              </div>
+            </div>
+
+            <form id="stock-edit-form" class="stack-form">
+              <input id="stock-record-id" name="id" type="hidden" />
+              <div class="form-grid">
+                <label>
+                  <span>Date</span>
+                  <input id="stock-edit-date" name="inventoryDate" type="date" required />
+                </label>
+                <label>
+                  <span>Location</span>
+                  <input id="stock-edit-location" name="location" type="text" list="location-options" placeholder="Bar 1" required />
+                </label>
+                <label>
+                  <span>Category</span>
+                  <select id="stock-edit-category" name="category" required>
+                    <option value="">Select category</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Bottle Count</span>
+                  <input id="stock-edit-quantity" name="quantity" type="number" min="0" step="0.01" placeholder="12" required />
+                </label>
+                <label>
+                  <span>Item From Excel</span>
+                  <select id="stock-edit-product" name="productName" required>
+                    <option value="">Choose category first</option>
+                  </select>
+                </label>
+              </div>
+              <input id="stock-edit-unit" name="unit" type="hidden" value="BTL" />
+
+              <div class="form-actions">
+                <button id="stock-save" type="submit">Save Stock Row</button>
+                <button id="stock-cancel" class="ghost hidden" type="button">Cancel Edit</button>
+              </div>
+            </form>
+            <p id="stock-status" class="status"></p>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Category summary</h3>
+                <p>Grouped totals for the currently visible stock rows.</p>
+              </div>
+            </div>
+            <div id="stock-category-summary" class="empty-state">No stock data yet.</div>
+          </article>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Editable stock table</h3>
+              <p>Spreadsheet-style table with actions for edit and delete.</p>
+            </div>
+          </div>
+          <div id="stock-table" class="empty-state">No stock data yet.</div>
+        </section>
+      </section>
+
+      <section id="page-manual" class="page hidden">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Manual & Export</p>
+            <h3>Import, enter, confirm, and export data</h3>
+            <p>Upload Excel files, add rows manually, and download everything back into an Excel workbook.</p>
+          </div>
+        </div>
+
+        <section class="panel-grid two-up">
+          <article class="panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Import Workbook</h3>
+                <p>Preview the workbook first, then confirm the rows you want saved.</p>
+              </div>
+              <div class="header-actions">
+                <button id="load-sample" class="ghost" type="button">Sample Path</button>
+              </div>
+            </div>
+
+            <form id="upload-form" class="stack-form">
+              <label class="file-drop" for="workbook">
+                <span>Select `.xlsx` workbook</span>
+                <input id="workbook" name="workbook" type="file" accept=".xlsx" required />
+                <small>Use the same workbook structure you already import today.</small>
+              </label>
+              <div class="form-actions left-align">
+                <button id="preview-button" type="submit">Preview Import</button>
+              </div>
+            </form>
+            <p id="status" class="status"></p>
+
+            <div class="stack-block">
+              <div id="summary-empty" class="empty-state">No workbook parsed yet.</div>
+              <div id="summary" class="hidden"></div>
+              <div id="confirm-actions" class="hidden confirm-row">
+                <button id="confirm-button" type="button">Confirm Import</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel dark-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Manual Entry & Export</h3>
+                <p>Add rows without a workbook, export to Excel, or clear the imported inventory data.</p>
+              </div>
+              <div class="header-actions">
+                <button id="manual-export" class="ghost" type="button">Download Excel</button>
+                <button id="reset-data" class="danger-button" type="button">Delete Inventory Data</button>
+              </div>
+            </div>
+
+            <form id="manual-entry-form" class="stack-form">
+              <div class="form-grid">
+                <label>
+                  <span>Date</span>
+                  <input id="manual-date" name="inventoryDate" type="date" required />
+                </label>
+                <label>
+                  <span>Location</span>
+                  <input id="manual-location" name="location" type="text" list="location-options" placeholder="Store" required />
+                </label>
+                <label>
+                  <span>Category</span>
+                  <input id="manual-category" name="category" type="text" list="category-options" placeholder="Vodka" />
+                </label>
+                <label>
+                  <span>Search Item</span>
+                  <input id="manual-product" name="productName" type="text" list="manual-product-options" placeholder="Start typing item name..." required />
+                </label>
+                <label>
+                  <span>Bottle Count</span>
+                  <input id="manual-quantity" name="quantity" type="number" min="0" step="0.01" placeholder="10" required />
+                </label>
+              </div>
+              <input id="manual-unit" name="unit" type="hidden" value="BTL" />
+              <div id="manual-item-meta" class="inline-note">Search an item from your workbook template, then enter how many bottles you have.</div>
+              <div class="form-actions">
+                <button id="manual-save" type="submit">Save Manual Entry</button>
+              </div>
+            </form>
+            <p id="manual-status" class="status"></p>
+          </article>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Parsed rows preview</h3>
+              <p>Search and check the raw rows before confirming the import.</p>
+            </div>
+            <div class="search-wrap">
+              <label class="search-label" for="preview-search">Search Preview</label>
+              <input id="preview-search" class="search-input" type="search" placeholder="Search preview rows..." />
+            </div>
+          </div>
+
+          <div id="rows-empty" class="empty-state">Upload a workbook to see parsed rows.</div>
+          <div id="rows" class="hidden"></div>
+        </section>
+      </section>
+
+      <section id="page-search" class="page hidden">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Search</p>
+            <h3>Search for any item fast</h3>
+            <p>Look through stock rows and cocktail recipes from one page, then jump directly to edit.</p>
+          </div>
+        </div>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Item search</h3>
+              <p>Search by product name, category, location, recipe name, or ingredients.</p>
+            </div>
+          </div>
+
+          <div class="form-grid search-filter-grid">
+            <label>
+              <span>Search Text</span>
+              <input id="global-search" type="search" placeholder="Search any item..." />
+            </label>
+            <label>
+              <span>Inventory Date</span>
+              <select id="search-date-filter"></select>
+            </label>
+            <label>
+              <span>Search Area</span>
+              <select id="search-scope-filter">
+                <option value="all">Stock and Cocktails</option>
+                <option value="stock">Stock Only</option>
+                <option value="cocktails">Cocktails Only</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="search-results" class="empty-state">Type an item name to search the saved data.</div>
+        </section>
+      </section>
+    </main>
+
+    <datalist id="location-options"></datalist>
+    <datalist id="category-options"></datalist>
+    <datalist id="manual-product-options"></datalist>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
