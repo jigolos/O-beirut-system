@@ -1,0 +1,21 @@
+# Dependencies -- regenerate with `npm install`
+node_modules/
+
+# Runtime data stores. The server recreates these with initial data on first
+# start (see ensureDir/ensureFile in server.js), so they must not be committed --
+# otherwise real inventory would end up in version control.
+data/*.json
+
+# Environment / secrets
+.env
+.env.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
