@@ -223,7 +223,12 @@ loadSampleButton.addEventListener("click", () => {
 
 resetDataButton.addEventListener("click", handleResetData);
 
-window.addEventListener("load", async () => {
+// The script sits at the end of <body>, so the DOM is ready. Start fetching
+// data right away instead of waiting for images to finish loading.
+startApp();
+
+async function startApp() {
+  const dataRequests = [loadInventoryDataset(), loadInventoryCatalog(), loadRecipes()];
   renderShell();
   renderOverview();
   renderRecipeFormState();
@@ -235,8 +240,8 @@ window.addEventListener("load", async () => {
   renderSearchControls();
   renderSearchResults();
   renderPreview();
-  await Promise.all([loadInventoryDataset(), loadInventoryCatalog(), loadRecipes()]);
-});
+  await Promise.all(dataRequests);
+}
 
 async function handleDocumentClick(event) {
   const navButton = event.target.closest("[data-nav]");
@@ -344,19 +349,32 @@ function renderShell() {
 
 async function loadInventoryDataset() {
   try {
-    const payload = await requestJson("/api/inventory/all");
-    state.inventoryDataset = { ...emptyInventoryDataset(), ...payload };
-    syncInventoryDefaults();
-    updateManualHints();
-    renderOverview();
-    renderStockControls();
-    renderExportControls();
-    renderStockPage();
-    renderSearchControls();
-    renderSearchResults();
+    applyInventoryDataset(await requestJson("/api/inventory/all"));
   } catch (error) {
     setStatus(error.message || "Could not load inventory.", true);
   }
+}
+
+// Save endpoints already return the updated dataset, so use it directly
+// instead of downloading the whole inventory again.
+async function refreshInventoryFrom(result) {
+  if (result && result.inventoryDataset) {
+    applyInventoryDataset(result.inventoryDataset);
+    return;
+  }
+  await loadInventoryDataset();
+}
+
+function applyInventoryDataset(payload) {
+  state.inventoryDataset = { ...emptyInventoryDataset(), ...payload };
+  syncInventoryDefaults();
+  updateManualHints();
+  renderOverview();
+  renderStockControls();
+  renderExportControls();
+  renderStockPage();
+  renderSearchControls();
+  renderSearchResults();
 }
 
 async function loadInventoryCatalog() {
@@ -919,12 +937,12 @@ async function handleStockSubmit(event) {
   setStockStatus(recordId ? "Updating stock row..." : "Saving stock row...");
 
   try {
-    await requestJson(url, {
+    const result = await requestJson(url, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    await loadInventoryDataset();
+    await refreshInventoryFrom(result);
     if (state.inventoryDataset.availableDates.includes(payload.inventoryDate)) {
       state.stockDate = payload.inventoryDate;
       renderStockControls();
@@ -951,11 +969,11 @@ async function deleteStockRecord(recordId) {
   }
 
   try {
-    await requestJson(`/api/inventory/records/${encodeURIComponent(recordId)}`, { method: "DELETE" });
+    const result = await requestJson(`/api/inventory/records/${encodeURIComponent(recordId)}`, { method: "DELETE" });
     if (stockRecordIdInput.value === recordId) {
       resetStockForm();
     }
-    await loadInventoryDataset();
+    await refreshInventoryFrom(result);
     setStockStatus("Stock row deleted.");
   } catch (error) {
     setStockStatus(error.message, true);
@@ -1036,12 +1054,12 @@ async function handleManualEntrySubmit(event) {
   setManualStatus("Saving manual entry...");
 
   try {
-    await requestJson("/api/inventory/manual-entry", {
+    const result = await requestJson("/api/inventory/manual-entry", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    await loadInventoryDataset();
+    await refreshInventoryFrom(result);
     manualEntryForm.reset();
     manualLocationInput.value = state.inventoryCatalog.defaultLocation || "O Club Bar";
     manualDateInput.value = payload.inventoryDate || state.inventoryDataset.latestDate || getTodayIsoDate();

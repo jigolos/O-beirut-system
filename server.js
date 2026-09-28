@@ -3,6 +3,7 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const http = require("node:http");
+const zlib = require("node:zlib");
 const ExcelJS = require("exceljs");
 const { parseWorkbookFile } = require("./src/parser");
 
@@ -59,6 +60,9 @@ const TEMPLATE_CATEGORY_LOOKUP = new Map([
 ]);
 
 let templateCatalogCache = null;
+let inventoryDatasetCache = null;
+const staticFileCache = new Map();
+const COMPRESSIBLE_EXTENSIONS = new Set([".html", ".css", ".js", ".json", ".svg"]);
 
 ensureDir(PUBLIC_DIR);
 ensureDir(TMP_DIR);
@@ -81,61 +85,59 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && url.pathname === "/api/inventory/current") {
-      const store = readJson(INVENTORY_STORE_PATH, { sessions: [], records: [] });
-      return sendJson(res, 200, buildCurrentInventory(store, normalizeIsoDate(url.searchParams.get("date"))));
+      const inventory = buildCurrentInventory(getInventoryDataset(), normalizeIsoDate(url.searchParams.get("date")));
+      return sendJson(res, 200, toClientPayload(inventory), req);
     }
 
     if (req.method === "GET" && url.pathname === "/api/inventory/all") {
-      const store = readJson(INVENTORY_STORE_PATH, { sessions: [], records: [] });
-      return sendJson(res, 200, buildInventoryDataset(store));
+      return sendJson(res, 200, toClientPayload(getInventoryDataset()), req);
     }
 
     if (req.method === "GET" && url.pathname === "/api/inventory/catalog") {
-      const store = readJson(INVENTORY_STORE_PATH, { sessions: [], records: [] });
-      return sendJson(res, 200, await buildInventoryCatalog(store));
+      return sendJson(res, 200, await buildInventoryCatalog(getInventoryDataset()), req);
     }
 
     if (req.method === "POST" && url.pathname === "/api/inventory/manual-entry") {
       const body = await readJsonBody(req);
       const result = await saveManualInventoryEntry(body);
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, toClientPayload(result), req);
     }
 
     if (req.method === "PUT" && url.pathname.startsWith("/api/inventory/records/")) {
       const recordId = decodeURIComponent(url.pathname.slice("/api/inventory/records/".length));
       const body = await readJsonBody(req);
       const result = updateInventoryRecord(recordId, body);
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, toClientPayload(result), req);
     }
 
     if (req.method === "DELETE" && url.pathname.startsWith("/api/inventory/records/")) {
       const recordId = decodeURIComponent(url.pathname.slice("/api/inventory/records/".length));
       const result = deleteInventoryRecord(recordId);
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, toClientPayload(result), req);
     }
 
     if (req.method === "GET" && url.pathname === "/api/recipes") {
       const store = readJson(RECIPE_STORE_PATH, { recipes: [] });
-      return sendJson(res, 200, buildRecipePayload(store));
+      return sendJson(res, 200, buildRecipePayload(store), req);
     }
 
     if (req.method === "POST" && url.pathname === "/api/recipes") {
       const body = await readJsonBody(req);
       const recipe = saveRecipe(body);
-      return sendJson(res, 200, recipe);
+      return sendJson(res, 200, recipe, req);
     }
 
     if (req.method === "PUT" && url.pathname.startsWith("/api/recipes/")) {
       const recipeId = decodeURIComponent(url.pathname.slice("/api/recipes/".length));
       const body = await readJsonBody(req);
       const recipe = saveRecipe({ ...body, id: recipeId });
-      return sendJson(res, 200, recipe);
+      return sendJson(res, 200, recipe, req);
     }
 
     if (req.method === "DELETE" && url.pathname.startsWith("/api/recipes/")) {
       const recipeId = decodeURIComponent(url.pathname.slice("/api/recipes/".length));
       deleteRecipe(recipeId);
-      return sendJson(res, 200, buildRecipePayload(readJson(RECIPE_STORE_PATH, { recipes: [] })));
+      return sendJson(res, 200, buildRecipePayload(readJson(RECIPE_STORE_PATH, { recipes: [] })), req);
     }
 
     if (req.method === "POST" && url.pathname === "/api/data/reset") {
@@ -176,7 +178,7 @@ const server = http.createServer(async (req, res) => {
       previewStore[sessionId] = preview;
       writeJson(PREVIEW_STORE_PATH, previewStore);
 
-      return sendJson(res, 200, preview);
+      return sendJson(res, 200, preview, req);
     }
 
     if (req.method === "POST" && url.pathname === "/api/imports/confirm") {
@@ -232,12 +234,12 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         savedRecords: recordsToSave.length,
-        latestInventory: buildCurrentInventory(store)
-      });
+        latestInventory: toClientPayload(buildCurrentInventory(store))
+      }, req);
     }
 
     if (req.method === "GET") {
-      return serveStatic(res, url.pathname);
+      return serveStatic(req, res, url.pathname);
     }
 
     sendJson(res, 404, { error: "Not found." });
@@ -256,6 +258,10 @@ if (require.main === module) {
     const accessInfo = buildAccessInfo();
     console.log(`OB bar app running on ${accessInfo.listenHost}:${accessInfo.port}`);
     accessInfo.urls.forEach((url) => console.log(`Open: ${url}`));
+
+    // Read the Excel template in the background so the first page load
+    // does not have to wait for it.
+    loadTemplateCatalog().catch(() => {});
   });
 }
 
@@ -289,6 +295,66 @@ function readJson(filePath, fallback) {
 
 function writeJson(filePath, data) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
+  if (filePath === INVENTORY_STORE_PATH) {
+    inventoryDatasetCache = null;
+  }
+}
+
+// Parsing and sorting the whole inventory store is the slowest part of a page
+// load, so keep the result until the store file changes.
+function getInventoryDataset() {
+  let stats = null;
+  try {
+    stats = fs.statSync(INVENTORY_STORE_PATH);
+  } catch {
+    stats = null;
+  }
+
+  if (
+    stats &&
+    inventoryDatasetCache &&
+    inventoryDatasetCache.mtimeMs === stats.mtimeMs &&
+    inventoryDatasetCache.size === stats.size
+  ) {
+    return inventoryDatasetCache.dataset;
+  }
+
+  const dataset = buildInventoryDataset(readJson(INVENTORY_STORE_PATH, { sessions: [], records: [] }));
+  inventoryDatasetCache = stats ? { mtimeMs: stats.mtimeMs, size: stats.size, dataset } : null;
+  return dataset;
+}
+
+// The browser only needs these record fields; dropping the rest roughly halves
+// the size of the inventory payload.
+function toClientRecord(record) {
+  return {
+    id: record.id,
+    inventoryDate: record.inventoryDate,
+    location: record.location,
+    category: record.category,
+    productName: record.productName,
+    quantity: record.quantity,
+    unit: record.unit,
+    sourceSheet: record.sourceSheet
+  };
+}
+
+function toClientPayload(payload) {
+  if (!payload || typeof payload !== "object") {
+    return payload;
+  }
+
+  const result = { ...payload };
+  if (Array.isArray(payload.records)) {
+    result.records = payload.records.map(toClientRecord);
+  }
+  if (payload.latestInventory) {
+    result.latestInventory = toClientPayload(payload.latestInventory);
+  }
+  if (payload.inventoryDataset) {
+    result.inventoryDataset = toClientPayload(payload.inventoryDataset);
+  }
+  return result;
 }
 
 function refreshPreviewStore(previewStore) {
@@ -502,14 +568,30 @@ function buildAccessInfo() {
   };
 }
 
-function sendJson(res, statusCode, data) {
-  const payload = JSON.stringify(data);
-  res.writeHead(statusCode, {
+function sendJson(res, statusCode, data, req) {
+  const payload = Buffer.from(JSON.stringify(data));
+  const headers = {
     "Content-Type": "application/json; charset=utf-8",
-    "Content-Length": Buffer.byteLength(payload),
-    "Cache-Control": "no-store"
-  });
+    "Cache-Control": "no-store",
+    Vary: "Accept-Encoding"
+  };
+
+  if (payload.length > 1024 && acceptsGzip(req)) {
+    const compressed = zlib.gzipSync(payload, { level: 6 });
+    headers["Content-Encoding"] = "gzip";
+    headers["Content-Length"] = compressed.length;
+    res.writeHead(statusCode, headers);
+    res.end(compressed);
+    return;
+  }
+
+  headers["Content-Length"] = payload.length;
+  res.writeHead(statusCode, headers);
   res.end(payload);
+}
+
+function acceptsGzip(req) {
+  return Boolean(req && /\bgzip\b/.test(String(req.headers["accept-encoding"] || "")));
 }
 
 function sanitizeFileName(fileName) {
@@ -622,6 +704,10 @@ function getManualSessionId(inventoryDate) {
 }
 
 function buildInventoryDataset(store) {
+  if (isInventoryDataset(store)) {
+    return store;
+  }
+
   const safeStore = sanitizeInventoryStore(store);
   const records = safeStore.records
     .slice()
@@ -643,6 +729,10 @@ function buildInventoryDataset(store) {
     sessionCount: safeStore.sessions.length,
     totalRecordCount: records.length
   };
+}
+
+function isInventoryDataset(value) {
+  return Boolean(value && Array.isArray(value.availableDates) && Array.isArray(value.records));
 }
 
 async function buildInventoryCatalog(store) {
@@ -1425,7 +1515,7 @@ module.exports = {
   deleteRecipe
 };
 
-function serveStatic(res, pathname) {
+function serveStatic(req, res, pathname) {
   const cleanPath = pathname === "/" ? "/index.html" : pathname;
   const filePath = path.join(PUBLIC_DIR, path.normalize(cleanPath).replace(/^\\+|^\/+/, ""));
 
@@ -1448,9 +1538,49 @@ function serveStatic(res, pathname) {
     ".webp": "image/webp"
   };
 
-  res.writeHead(200, {
+  const file = loadStaticFile(filePath);
+  const headers = {
     "Content-Type": contentTypes[ext] || "application/octet-stream",
-    "Cache-Control": "no-store"
-  });
-  fs.createReadStream(filePath).pipe(res);
+    // Let the browser keep a copy but check with the server before using it,
+    // so edits to the app still show up on the next load.
+    "Cache-Control": "no-cache",
+    ETag: file.etag,
+    Vary: "Accept-Encoding"
+  };
+
+  if (req.headers["if-none-match"] === file.etag) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+
+  let body = file.raw;
+  if (COMPRESSIBLE_EXTENSIONS.has(ext) && acceptsGzip(req)) {
+    file.gzipped = file.gzipped || zlib.gzipSync(file.raw, { level: 9 });
+    body = file.gzipped;
+    headers["Content-Encoding"] = "gzip";
+  }
+
+  headers["Content-Length"] = body.length;
+  res.writeHead(200, headers);
+  res.end(body);
+}
+
+function loadStaticFile(filePath) {
+  const stats = fs.statSync(filePath);
+  const cached = staticFileCache.get(filePath);
+  if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) {
+    return cached;
+  }
+
+  const raw = fs.readFileSync(filePath);
+  const file = {
+    mtimeMs: stats.mtimeMs,
+    size: stats.size,
+    raw,
+    gzipped: null,
+    etag: `"${crypto.createHash("sha1").update(raw).digest("base64url")}"`
+  };
+  staticFileCache.set(filePath, file);
+  return file;
 }
